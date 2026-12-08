@@ -1,6 +1,5 @@
 from threading import Lock
 
-from client.state import state
 from vpython import (
 	box,
 	color,
@@ -12,6 +11,9 @@ from vpython import (
 	standardAttributes,
 	vector,
 )
+
+from client.state import state
+
 
 class PlayerModel:
 	owner: int = -1
