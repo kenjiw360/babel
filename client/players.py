@@ -37,7 +37,8 @@ class PlayerModel:
 		self.body.color = color
 
 	def setPos(self, room: Pair[int], x: float, z: float, yaw: float):
-		self.body.pos = vector(x, 0, z) + level.get_room(room).pos
+		if cell := level.get_cell(room): self.body.pos = vector(x, 0, z) + cell.pos
+		else: self.body.pos = vector(0, -10, 0)
 		self.body.axis = vector(cos(yaw), 0, sin(yaw))
 		for attachment, pos, rot in self.attachments:
 			if attachment is self.tag: attachment.pos = self.body.pos + pos

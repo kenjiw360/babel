@@ -138,8 +138,9 @@ class LevelModel:
 		self.cells = [CellModel(self, i) for i in range(7)]
 		self.model = compound(list(chain.from_iterable([cell.floor] + list(chain.from_iterable([wall.shelves, wall.wall] for wall in cell.walls)) for cell in self.cells)))
 
-	def get_room(self, id: Pair[int]):
-		return next(filter(lambda c: c.id == id, self.cells))
+	def get_cell(self, id: Pair[int]):
+		try: return next(filter(lambda c: c.id == id, self.cells))
+		except BaseException: return None
 
 def decrease(x, y):
 	return x - y if x > 0 else x + y
