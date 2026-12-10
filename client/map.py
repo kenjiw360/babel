@@ -29,6 +29,8 @@ HEX_SHAPE = cast(list[list[float]], shapes.hexagon(length=6))
 WALL_SHAPE = shapes.rectangle(width=6, height=3)
 ARCH_SHAPE = path_to_points(paths.arc(radius=1, angle1=0, angle2=pi)) + [[-0.5, -1.49], [0.5, -1.49], [0.5, 0]]
 
+DOOR_RADIUS = 0.5
+
 CONTINUOUS_TOP = True
 BOTTOM = -1.5
 HEIGHT = 3
@@ -55,6 +57,9 @@ if CONTINUOUS_TOP:
 		[HRULES[0][0] , BOTTOM + PADDING + (DIVISIONS - 1) * (DY + MARGIN)]
 	]]
 
+CLIPPING_DISTANCE = 0.05
+SHELF_THICKNESS = 0.5
+
 colors = [color.red, color.blue, color.green, color.yellow, color.magenta, color.orange, color.cyan]
 inward_wall = [-1, 3, 4, 5, 0, 1, 2]
 
@@ -74,26 +79,29 @@ class BookShelfModel:
 		pass
 
 class WallModel:
+	norm: vector
+	tan: vector
+	pos: vector
 	book_shelves: list[BookShelfModel]
 	wall: extrusion
 	shelves: extrusion
-	norm: vector
-	pos: vector
-	thickness: float
 
 	def __init__(self, n: int, m: int):
 		self.pos = mid_points[m]
 		self.norm = -norm(mid_points[m])
-		self.thickness = 0.75
+		self.tan = vector(self.norm.z, 0, -self.norm.x)
 		from_point = origins[n] + mid_points[m] + vector(0, 1.5, 0)
 		wall_point = from_point + self.norm * 0.1
-		shelves_point = from_point + self.norm * 0.5
+		shelves_point = from_point + self.norm * SHELF_THICKNESS
 		self.wall = extrusion(path=[from_point, wall_point], shape=[WALL_SHAPE, ARCH_SHAPE], color=WALL_COLOR)
 		self.shelves = extrusion(path=[wall_point, shelves_point], shape=[WALL_SHAPE, ARCH_SHAPE, *BOOK_SHELVES_SHAPES], color=vector(0.33, 0.2, 0.2))
 	
 	def collide(self, player: State):
-		if (dist := dot(player.cam_pos - self.pos, self.norm) - self.thickness) < 0:
-			player.move(self.norm * -dist)
+		if abs(dot(player.cam_pos - self.pos, self.tan)) > DOOR_RADIUS - CLIPPING_DISTANCE:
+			if (dist := dot(player.cam_pos - self.pos, self.norm) - (SHELF_THICKNESS + CLIPPING_DISTANCE)) < 0:
+				player.move(self.norm * -dist)
+		else:
+			pass
 
 class CellModel:
 	walls: list[WallModel]
