@@ -10,11 +10,10 @@ from vpython import (
 	paths,
 	pi,
 	shapes,
-	standardAttributes,
 	vector,
 )
 
-from client.state import Pair, State
+from client.state import State
 
 
 def mid_point(p1: list[float], p2: list[float]):
