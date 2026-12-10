@@ -1,29 +1,7 @@
-from dataclasses import dataclass
-
 from vpython import cos, sin, vector
 
+from client.types import Pair
 
-@dataclass
-class Pair[T]:
-	a: T
-	b: T
-
-	@staticmethod
-	def from_vec(vec: vector):
-		return Pair(vec.x, vec.z)
-
-	def __add__(self, other: "Pair"):
-		return Pair(self.a + other.a, self.b + other.b)
-	
-	def __sub__(self, other: "Pair"):
-		return Pair(self.a - other.a, self.b - other.b)
-	
-	def __mul__(self, other):
-		return Pair(self.a * other, self.b * other)
-
-	@property
-	def tuple(self):
-		return (self.a, self.b)
 
 class State:
 	id: int = -1
@@ -55,6 +33,4 @@ class State:
 
 	@property
 	def tcp_pos(self):
-		return self.relative_pos.tuple + (self.rot.a,)
-
-state = State()
+		return self.room_id.tuple + self.relative_pos.tuple + (self.rot.a,)

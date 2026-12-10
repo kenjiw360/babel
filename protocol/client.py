@@ -8,5 +8,5 @@ class ClientEvents(IntEnum):
 
 client_event_headers: dict[ClientEvents, Callable[..., str]] = {
 	ClientEvents.INFO: lambda *_: "!15s3d",
-	ClientEvents.POSITION: lambda *_: "!3d"
+	ClientEvents.POSITION: lambda *_: "!2i3d"
 }

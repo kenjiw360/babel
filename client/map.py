@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from itertools import chain
 from typing import cast
 
@@ -13,7 +15,7 @@ from vpython import (
 	vector,
 )
 
-from client.state import State
+from client.state import Pair, State
 
 
 def mid_point(p1: list[float], p2: list[float]):
@@ -60,6 +62,8 @@ if CONTINUOUS_TOP:
 CLIPPING_DISTANCE = 0.05
 SHELF_THICKNESS = 0.5
 
+ROOM_IDS = [Pair(0, 0), Pair(1, 0), Pair(1, -1), Pair(0, -1), Pair(-1, 0), Pair(-1, 1), Pair(0, 1)]
+
 colors = [color.red, color.blue, color.green, color.yellow, color.magenta, color.orange, color.cyan]
 inward_wall = [-1, 3, 4, 5, 0, 1, 2]
 
@@ -79,7 +83,8 @@ class BookShelfModel:
 		pass
 
 class WallModel:
-	m: int
+	level: LevelModel
+	points_to: Pair[int]
 	norm: vector
 	tan: vector
 	pos: vector
@@ -87,40 +92,54 @@ class WallModel:
 	wall: extrusion
 	shelves: extrusion
 
-	def __init__(self, n: int, m: int):
-		self.m = m
+	def __init__(self, level: LevelModel, n: int, m: int):
+		self.level = level
 		self.pos = mid_points[m]
 		self.norm = -norm(mid_points[m])
 		self.tan = vector(self.norm.z, 0, -self.norm.x)
+		self.points_to = ROOM_IDS[m + 1]
+		
 		from_point = origins[n] + mid_points[m] + vector(0, 1.5, 0)
 		wall_point = from_point + self.norm * 0.1
 		shelves_point = from_point + self.norm * SHELF_THICKNESS
 		self.wall = extrusion(path=[from_point, wall_point], shape=[WALL_SHAPE, ARCH_SHAPE], color=colors[m])
 		self.shelves = extrusion(path=[wall_point, shelves_point], shape=[WALL_SHAPE, ARCH_SHAPE, *BOOK_SHELVES_SHAPES], color=vector(0.33, 0.2, 0.2))
 	
-	def collide(self, player: State):
-		rel_pos = player.cam_pos - self.pos
-		behind_norm = (norm_dist := dot(rel_pos, self.norm) - (SHELF_THICKNESS + CLIPPING_DISTANCE)) < 0
+	def collide(self, state: State):
+		rel_pos = state.cam_pos - self.pos
+		norm_dist = dot(rel_pos, self.norm) - (SHELF_THICKNESS + CLIPPING_DISTANCE)
+		behind_norm = norm_dist < 0
 		if abs(tan_dist := dot(rel_pos, self.tan)) > DOOR_RADIUS:
-			if behind_norm: player.move(self.norm * -norm_dist)
+			if behind_norm: state.move(self.norm * -norm_dist)
 		else:
-			if abs(tan_dist) > DOOR_RADIUS - CLIPPING_DISTANCE and behind_norm: player.move(self.tan * -decrease(tan_dist, DOOR_RADIUS - CLIPPING_DISTANCE))
-			if dot(rel_pos, self.norm) < 0: player.move(self.pos * -2)
+			if abs(tan_dist) > DOOR_RADIUS - CLIPPING_DISTANCE and behind_norm: state.move(self.tan * -decrease(tan_dist, DOOR_RADIUS - CLIPPING_DISTANCE))
+			if dot(state.cam_pos - self.pos, self.norm) < 0:
+				state.room_id += self.points_to
+				for cell in self.level.cells: cell.id += self.points_to
+				state.move(self.pos * -2)
 
 class CellModel:
 	walls: list[WallModel]
 	floor: extrusion
+	id: Pair[int]
+	pos: vector
 	
-	def __init__(self, n: int):
+	def __init__(self, level: LevelModel, n: int):
+		self.id = ROOM_IDS[n]
+		self.pos = origins[n]
 		self.floor = extrusion(path=[origins[n], origins[n]+vector(0, -0.1, 0)], shape=[HEX_SHAPE], color=colors[n])
-		self.walls = [WallModel(n, m) for m in range(6)]
+		self.walls = [WallModel(level, n, m) for m in range(6)]
 
 class LevelModel:
 	model: compound
 	cells: list[CellModel] 
+
 	def __init__(self):
-		self.cells = [CellModel(i) for i in range(7)]
+		self.cells = [CellModel(self, i) for i in range(7)]
 		self.model = compound(list(chain.from_iterable([cell.floor] + list(chain.from_iterable([wall.shelves, wall.wall] for wall in cell.walls)) for cell in self.cells)))
+
+	def get_room(self, id: Pair[int]):
+		return next(filter(lambda c: c.id == id, self.cells))
 
 def decrease(x, y):
 	return x - y if x > 0 else x + y

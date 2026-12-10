@@ -11,8 +11,7 @@ from vpython import (
 )
 
 from client import stop_event
-from client.map import LevelModel
-from client.state import state
+from client.game_state import level, state
 from client.tcp_socket import send
 from protocol.client import ClientEvents
 from settings import client_settings
@@ -30,8 +29,6 @@ scene.camera.pos = state.cam_pos
 scene.camera.axis = state.cam_rot
 
 object = sphere(pos=vector(0, 1, 5), color = color.red, radius = 1)
-
-level = LevelModel()
 
 def game():
 	last_update = 0

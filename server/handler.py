@@ -16,7 +16,7 @@ class Handler(socketserver.BaseRequestHandler):
 	id: int
 	username: str
 	color: tuple[float, float, float] = (0.0, 0.0, 1.0)
-	pos: tuple[float, float, float] = (0.0, 0.0, 0.5 * pi)
+	pos: tuple[int, int, float, float, float] = (0, 0, 0.0, 0.0, 0.5 * pi)
 
 	def setup(self):
 		self.id = self.game_server.register_client(self)
@@ -51,9 +51,9 @@ class Handler(socketserver.BaseRequestHandler):
 		self.broadcast(ServerEvents.PLAYER_INFO, (self.id, username, r, g, b))
 		print(f"Client {self.id}: username={self.username}")
 
-	def handle_position(self, x: float, z: float, yaw: float):
-		self.pos = (x, z, yaw)
-		self.broadcast(ServerEvents.PLAYER_POSITION, (self.id, x, z, yaw))
+	def handle_position(self, r1: int, r2: int, x: float, z: float, yaw: float):
+		self.pos = (r1, r2, x, z, yaw)
+		self.broadcast(ServerEvents.PLAYER_POSITION, (self.id, r1, r2, x, z, yaw))
 		
 	def recv(self):
 		raw_header = self.recv_size(HEADER_SIZE)
