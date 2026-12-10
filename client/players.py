@@ -1,5 +1,3 @@
-from threading import Lock
-
 from vpython import (
 	box,
 	color,
@@ -12,7 +10,7 @@ from vpython import (
 	vector,
 )
 
-from client.game_state import level, state
+from client.map import LevelModel
 from client.types import Pair
 
 
@@ -22,21 +20,21 @@ class PlayerModel:
 	body: compound
 	attachments: list[tuple[standardAttributes, vector, vector | None]]
 
-	def __init__(self, username: str, rgb: vector, room: Pair[int], x: float, z: float, yaw: float):
+	def __init__(self, level: LevelModel, username: str, rgb: vector, room: Pair[int], x: float, z: float, yaw: float):
 		base = box(pos=vector(0, 0.65, 0), size=vector(0.5, 1.3, 0.5), color=color.white)
 		eye1 = sphere(pos=vector(0.25, 1.1, 0.1), color=color.black, radius=0.075)
 		eye2 = sphere(pos=vector(0.25, 1.1, -0.1), color=color.black, radius=0.075)
 		self.tag = label(text="JorgeLuisBorges")
 		self.body = compound([base, eye1, eye2], origin=vector(0, 0, 0))
 		self.attachments = [(self.tag, vector(0, 1.5, 0), None)]
-		self.setInfo(username, rgb)
-		self.setPos(room, x, z, yaw)
+		self.set_info(username, rgb)
+		self.set_pos(level, room, x, z, yaw)
 
-	def setInfo(self, username: str, color: vector):
+	def set_info(self, username: str, color: vector):
 		self.tag.text = self.username = username
 		self.body.color = color
 
-	def setPos(self, room: Pair[int], x: float, z: float, yaw: float):
+	def set_pos(self, level: LevelModel, room: Pair[int], x: float, z: float, yaw: float):
 		if cell := level.get_cell(room): self.body.pos = vector(x, 0, z) + cell.pos
 		else: self.body.pos = vector(0, -10, 0)
 		self.body.axis = vector(cos(yaw), 0, sin(yaw))
@@ -49,9 +47,8 @@ class PlayerModel:
 	def available(self):
 		return self.owner == -1
 
-	def setOwner(self, owner: int):
+	def set_owner(self, owner: int):
 		self.owner = owner
-		self._set_visibility(owner != state.id)
 
 	def free(self):
 		self.owner = -1
@@ -73,31 +70,43 @@ class Player:
 	rot: float
 	model: PlayerModel
 
-	def __init__(self, pid: int, username: str, r: float, g: float, b: float, r1: int, r2: int, x: float, z: float, yaw: float):
+	def __init__(self, level: LevelModel, model: PlayerModel, pid: int, username: str, r: float, g: float, b: float, r1: int, r2: int, x: float, z: float, yaw: float):
 		self.id = pid
-		try: self.model = next(filter(lambda m: m.available(), models))
-		except BaseException:
-			self.model = PlayerModel(username, vector(r, g, b), Pair(r1, r2), x, z, yaw)
-			models.append(self.model)
-		self.model.setOwner(self.id)
-		self.setInfo(username, r, g, b)
-		self.setPos(r1, r2, x, z, yaw)
+		self.model = model
+		self.set_info(username, r, g, b)
+		self.set_pos(level, r1, r2, x, z, yaw)
 	
-	def setPos(self, r1: int, r2: int, x: float, z: float, yaw: float):
+	def set_pos(self, level: LevelModel, r1: int, r2: int, x: float, z: float, yaw: float):
 		self.room = Pair(r1, r2)
 		self.pos = Pair(x, z)
 		self.rot = yaw
-		self.model.setPos(self.room, x, z, yaw)
+		self.update_model(level)
+
+	def update_model(self, level: LevelModel):
+		self.model.set_pos(level, self.room, self.pos.a, self.pos.b, self.rot)
 	
-	def setInfo(self, username: str, r: float, g: float, b: float):
+	def set_info(self, username: str, r: float, g: float, b: float):
 		self.username = username
 		self.color = vector(r, g, b)
-		self.model.setInfo(username, self.color)
+		self.model.set_info(username, self.color)
 
-	def destroy(self):
-		self.model.free()
-		room.pop(self.id)
-		del self
+class Room:
+	players: dict[int, Player]
+	models: list[PlayerModel]
 
-room: dict[int, Player] = {}
-room_lock = Lock()
+	def __init__(self):
+		self.players = {}
+		self.models = []
+
+	def add_player(self, level: LevelModel, pid: int, username: str, r: float, g: float, b: float, r1: int, r2: int, x: float, z: float, yaw: float):
+		try: model = next(filter(lambda m: m.available(), models))
+		except BaseException:
+			model = PlayerModel(level, username, vector(r, g, b), Pair(r1, r2), x, z, yaw)
+			self.models.append(model)
+		model.set_owner(pid)
+		self.players[pid] = Player(level, model, pid, username, r, g, b, r1, r2, x, z, yaw)
+
+	def remove_player(self, pid: int):
+		self.players[pid].model.free()
+		self.players.pop(pid)
+		

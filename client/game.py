@@ -11,7 +11,8 @@ from vpython import (
 )
 
 from client import stop_event
-from client.game_state import level, state
+from client.collisions import collisions
+from client.game_state import state
 from client.tcp_socket import send
 from protocol.client import ClientEvents
 from settings import client_settings
@@ -38,7 +39,7 @@ def game():
 		k = keysdown()
 		if len(k): handle_keys(k)
 
-		for wall in level.cells[0].walls: wall.collide(state)
+		collisions()
 
 		scene.camera.axis = state.cam_rot
 		scene.camera.pos = state.cam_pos

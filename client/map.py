@@ -6,7 +6,6 @@ from typing import cast
 from vpython import (
 	color,
 	compound,
-	dot,
 	extrusion,
 	norm,
 	paths,
@@ -15,7 +14,7 @@ from vpython import (
 	vector,
 )
 
-from client.state import Pair, State
+from client.state import Pair
 
 
 def mid_point(p1: list[float], p2: list[float]):
@@ -102,21 +101,8 @@ class WallModel:
 		from_point = origins[n] + mid_points[m] + vector(0, 1.5, 0)
 		wall_point = from_point + self.norm * 0.1
 		shelves_point = from_point + self.norm * SHELF_THICKNESS
-		self.wall = extrusion(path=[from_point, wall_point], shape=[WALL_SHAPE, ARCH_SHAPE], color=colors[m])
+		self.wall = extrusion(path=[from_point, wall_point], shape=[WALL_SHAPE, ARCH_SHAPE], color=WALL_COLOR)
 		self.shelves = extrusion(path=[wall_point, shelves_point], shape=[WALL_SHAPE, ARCH_SHAPE, *BOOK_SHELVES_SHAPES], color=vector(0.33, 0.2, 0.2))
-	
-	def collide(self, state: State):
-		rel_pos = state.cam_pos - self.pos
-		norm_dist = dot(rel_pos, self.norm) - (SHELF_THICKNESS + CLIPPING_DISTANCE)
-		behind_norm = norm_dist < 0
-		if abs(tan_dist := dot(rel_pos, self.tan)) > DOOR_RADIUS:
-			if behind_norm: state.move(self.norm * -norm_dist)
-		else:
-			if abs(tan_dist) > DOOR_RADIUS - CLIPPING_DISTANCE and behind_norm: state.move(self.tan * -decrease(tan_dist, DOOR_RADIUS - CLIPPING_DISTANCE))
-			if dot(state.cam_pos - self.pos, self.norm) < 0:
-				state.room_id += self.points_to
-				for cell in self.level.cells: cell.id += self.points_to
-				state.move(self.pos * -2)
 
 class CellModel:
 	walls: list[WallModel]
@@ -127,7 +113,7 @@ class CellModel:
 	def __init__(self, level: LevelModel, n: int):
 		self.id = ROOM_IDS[n]
 		self.pos = origins[n]
-		self.floor = extrusion(path=[origins[n], origins[n]+vector(0, -0.1, 0)], shape=[HEX_SHAPE], color=colors[n])
+		self.floor = extrusion(path=[origins[n], origins[n]+vector(0, -0.1, 0)], shape=[HEX_SHAPE], color=FLOOR_COLOR)
 		self.walls = [WallModel(level, n, m) for m in range(6)]
 
 class LevelModel:
@@ -141,6 +127,3 @@ class LevelModel:
 	def get_cell(self, id: Pair[int]):
 		try: return next(filter(lambda c: c.id == id, self.cells))
 		except BaseException: return None
-
-def decrease(x, y):
-	return x - y if x > 0 else x + y
