@@ -93,7 +93,7 @@ class WallModel:
 	
 	def collide(self, player: State):
 		if (dist := dot(player.cam_pos - self.pos, self.norm) - self.thickness) < 0:
-			player.move(-self.norm * dist)
+			player.move(self.norm * -dist)
 
 class CellModel:
 	walls: list[WallModel]

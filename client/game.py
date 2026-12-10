@@ -12,7 +12,7 @@ from vpython import (
 
 from client import stop_event
 from client.map import LevelModel
-from client.state import Pair, state
+from client.state import state
 from client.tcp_socket import send
 from protocol.client import ClientEvents
 from settings import client_settings
@@ -60,9 +60,9 @@ def handle_keys(k: list[str]):
 	forward = norm(vector(scene.camera.axis.x, 0, scene.camera.axis.z))
 	right = cross(forward, vector(0, 1, 0))
 	if "w" in k: state.move(forward * MOVE_SPEED * HZ)
-	if "s" in k: state.move(-forward * MOVE_SPEED * HZ)
+	if "s" in k: state.move(forward * -MOVE_SPEED * HZ)
 	if "d" in k: state.move(right * MOVE_SPEED * HZ)
-	if "a" in k: state.move(-right * MOVE_SPEED * HZ)
+	if "a" in k: state.move(right * -MOVE_SPEED * HZ)
 
 def clamped(x):
 	return max(-0.49*pi, min(0.49*pi, x))
