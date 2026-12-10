@@ -79,6 +79,7 @@ class BookShelfModel:
 		pass
 
 class WallModel:
+	m: int
 	norm: vector
 	tan: vector
 	pos: vector
@@ -87,28 +88,31 @@ class WallModel:
 	shelves: extrusion
 
 	def __init__(self, n: int, m: int):
+		self.m = m
 		self.pos = mid_points[m]
 		self.norm = -norm(mid_points[m])
 		self.tan = vector(self.norm.z, 0, -self.norm.x)
 		from_point = origins[n] + mid_points[m] + vector(0, 1.5, 0)
 		wall_point = from_point + self.norm * 0.1
 		shelves_point = from_point + self.norm * SHELF_THICKNESS
-		self.wall = extrusion(path=[from_point, wall_point], shape=[WALL_SHAPE, ARCH_SHAPE], color=WALL_COLOR)
+		self.wall = extrusion(path=[from_point, wall_point], shape=[WALL_SHAPE, ARCH_SHAPE], color=colors[m])
 		self.shelves = extrusion(path=[wall_point, shelves_point], shape=[WALL_SHAPE, ARCH_SHAPE, *BOOK_SHELVES_SHAPES], color=vector(0.33, 0.2, 0.2))
 	
 	def collide(self, player: State):
-		if abs(dot(player.cam_pos - self.pos, self.tan)) > DOOR_RADIUS - CLIPPING_DISTANCE:
-			if (dist := dot(player.cam_pos - self.pos, self.norm) - (SHELF_THICKNESS + CLIPPING_DISTANCE)) < 0:
-				player.move(self.norm * -dist)
+		rel_pos = player.cam_pos - self.pos
+		behind_norm = (norm_dist := dot(rel_pos, self.norm) - (SHELF_THICKNESS + CLIPPING_DISTANCE)) < 0
+		if abs(tan_dist := dot(rel_pos, self.tan)) > DOOR_RADIUS:
+			if behind_norm: player.move(self.norm * -norm_dist)
 		else:
-			pass
+			if abs(tan_dist) > DOOR_RADIUS - CLIPPING_DISTANCE and behind_norm: player.move(self.tan * -decrease(tan_dist, DOOR_RADIUS - CLIPPING_DISTANCE))
+			if dot(rel_pos, self.norm) < 0: player.move(self.pos * -2)
 
 class CellModel:
 	walls: list[WallModel]
 	floor: extrusion
 	
 	def __init__(self, n: int):
-		self.floor = extrusion(path=[origins[n], origins[n]+vector(0, -0.1, 0)], shape=[HEX_SHAPE], color=FLOOR_COLOR)
+		self.floor = extrusion(path=[origins[n], origins[n]+vector(0, -0.1, 0)], shape=[HEX_SHAPE], color=colors[n])
 		self.walls = [WallModel(n, m) for m in range(6)]
 
 class LevelModel:
@@ -117,3 +121,6 @@ class LevelModel:
 	def __init__(self):
 		self.cells = [CellModel(i) for i in range(7)]
 		self.model = compound(list(chain.from_iterable([cell.floor] + list(chain.from_iterable([wall.shelves, wall.wall] for wall in cell.walls)) for cell in self.cells)))
+
+def decrease(x, y):
+	return x - y if x > 0 else x + y

@@ -44,8 +44,6 @@ class State:
 	
 	def move(self, offset: vector):
 		self.relative_pos += Pair[float](offset.x, offset.z)
-		# collision + teleportation stuff
-		# subtract by door midpoint * 2
 
 	@property
 	def cam_pos(self):
