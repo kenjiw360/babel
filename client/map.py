@@ -4,13 +4,17 @@ from typing import cast
 from vpython import (
 	color,
 	compound,
+	dot,
 	extrusion,
 	norm,
 	paths,
 	pi,
 	shapes,
+	standardAttributes,
 	vector,
 )
+
+from client.state import Pair, State
 
 
 def mid_point(p1: list[float], p2: list[float]):
@@ -74,13 +78,23 @@ class WallModel:
 	book_shelves: list[BookShelfModel]
 	wall: extrusion
 	shelves: extrusion
+	norm: vector
+	pos: vector
+	thickness: float
+
 	def __init__(self, n: int, m: int):
-		unit_norm = norm(mid_points[m])
+		self.pos = mid_points[m]
+		self.norm = -norm(mid_points[m])
+		self.thickness = 0.75
 		from_point = origins[n] + mid_points[m] + vector(0, 1.5, 0)
-		wall_point = from_point - unit_norm * 0.1
-		shelves_point = from_point - unit_norm * 0.5
+		wall_point = from_point + self.norm * 0.1
+		shelves_point = from_point + self.norm * 0.5
 		self.wall = extrusion(path=[from_point, wall_point], shape=[WALL_SHAPE, ARCH_SHAPE], color=WALL_COLOR)
 		self.shelves = extrusion(path=[wall_point, shelves_point], shape=[WALL_SHAPE, ARCH_SHAPE, *BOOK_SHELVES_SHAPES], color=vector(0.33, 0.2, 0.2))
+	
+	def collide(self, player: State):
+		if (dist := dot(player.cam_pos - self.pos, self.norm) - self.thickness) < 0:
+			player.move(-self.norm * dist)
 
 class CellModel:
 	walls: list[WallModel]

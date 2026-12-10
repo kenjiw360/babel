@@ -41,6 +41,11 @@ def game():
 		k = keysdown()
 		if len(k): handle_keys(k)
 
+		for wall in level.cells[0].walls: wall.collide(state)
+
+		scene.camera.axis = state.cam_rot
+		scene.camera.pos = state.cam_pos
+
 		last_update += 1
 		if len(k) or last_update > 3000:
 			send_position()
@@ -51,15 +56,13 @@ def handle_keys(k: list[str]):
 	if "down" in k: state.rot.b = clamped(state.rot.b - TURN_SPEED * HZ)
 	if "right" in k: state.rot.a += TURN_SPEED * HZ
 	if "left" in k: state.rot.a -= TURN_SPEED * HZ
-	scene.camera.axis = state.cam_rot
 
 	forward = norm(vector(scene.camera.axis.x, 0, scene.camera.axis.z))
 	right = cross(forward, vector(0, 1, 0))
-	if "w" in k: state.relative_pos += Pair.from_vec(forward * MOVE_SPEED * HZ)
-	if "s" in k: state.relative_pos -= Pair.from_vec(forward * MOVE_SPEED * HZ)
-	if "d" in k: state.relative_pos += Pair.from_vec(right * MOVE_SPEED * HZ)
-	if "a" in k: state.relative_pos -= Pair.from_vec(right * MOVE_SPEED * HZ)
-	scene.camera.pos = state.cam_pos
+	if "w" in k: state.move(forward * MOVE_SPEED * HZ)
+	if "s" in k: state.move(-forward * MOVE_SPEED * HZ)
+	if "d" in k: state.move(right * MOVE_SPEED * HZ)
+	if "a" in k: state.move(-right * MOVE_SPEED * HZ)
 
 def clamped(x):
 	return max(-0.49*pi, min(0.49*pi, x))
