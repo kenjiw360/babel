@@ -1,11 +1,15 @@
 from vpython import button, color, scene, slider, vector, winput, wtext
 
 from client.tcp_socket import send
+from client.types import Pair
 from protocol.client import ClientEvents
 
 
 class UI:
+	title_text: wtext
 	def __init__(self):
+		self.title_text = wtext(text="library of babel\nroom: <0,0>", pos=scene.title_anchor)
+		
 		wtext(text="username: ")
 		self.username_input = winput(bind=lambda: None)
 		spacer()
@@ -36,6 +40,9 @@ class UI:
 		b = self.b_slider.value
 		self.set_button.background = vector(r, g, b)
 		self.set_button.textcolor = vector(color.white if luminance(r, g, b) < 0.5 else color.black)
+
+	def set_room(self, room: Pair[int]):
+		self.title_text.text = f"library of babel\nroom: <{room.a},{room.b}>"
 
 ui: UI | None = None
 

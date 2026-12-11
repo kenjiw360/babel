@@ -24,6 +24,10 @@ class State:
 		self.relative_pos += Pair[float](offset.x, offset.z)
 
 	@property
+	def vec_pos(self):
+		return vector(self.relative_pos.a, 0, self.relative_pos.b)
+
+	@property
 	def cam_pos(self):
 		return vector(self.relative_pos.a, 1, self.relative_pos.b)
 
