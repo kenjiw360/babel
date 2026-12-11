@@ -1,16 +1,21 @@
 from __future__ import annotations
 
 from itertools import chain
+from random import choice
 from typing import cast
 
 from vpython import (
+	box,
 	color,
 	compound,
+	cross,
 	extrusion,
+	label,
 	norm,
 	paths,
 	pi,
 	shapes,
+	standardAttributes,
 	vector,
 )
 
@@ -49,6 +54,8 @@ BOOK_SHELVES_SHAPES = list(chain.from_iterable([[
 	[x0, BOTTOM + PADDING + i * (DY + MARGIN)]
 ] for x0, x1 in HRULES] for i in range(DIVISIONS)))
 
+BOOKS_PER_SHELF = 20
+
 if CONTINUOUS_TOP:
 	BOOK_SHELVES_SHAPES = BOOK_SHELVES_SHAPES[:-len(HRULES)] + [[
 		[HRULES[0][0] , BOTTOM + PADDING + (DIVISIONS - 1) * (DY + MARGIN)],
@@ -71,15 +78,47 @@ mid_points = [mid_point(p1, p2) for p1, p2 in hex_walls]
 origins = [vector(0, 0, 0)] + [vector(p.x * 2, 0, p.z * 2) for p in mid_points]
 
 class BookModel:
-	spine: str = ""
-	def __init__(self, origin: vector, width: float, n: int):
-		pass
+	model: standardAttributes
+	# tag: label
+	id: int
 
-class BookShelfModel:
-	books: list[BookModel]
-	origin: vector
-	def __init__(self, shape: list[list[float]]):
+	def __init__(self: BookModel, id: int, norm: vector):
+		self.model = box(color=choice(colors), width=2 * abs(HRULES[0][0] - HRULES[0][1]) / BOOKS_PER_SHELF, height=DY * 3/4, id = id, is_box = True)
+		self.model.axis = norm.norm() * SHELF_THICKNESS * 0.6
+		self.id = id
+		# self.tag = label(text=self.id)
+
+	def set_pos(self: BookModel, pos: vector):
+		self.model.pos = pos
+		self.update_pos()
+
+	def update_pos(self: BookModel):
 		pass
+		# self.tag.pos = self.model.pos
+
+
+class BookShelf:
+	shelves: list[list[BookModel]]
+	model: extrusion
+
+	def __init__(self: BookShelf, front: vector, back: vector, norm: vector, n: int, m: int):
+		self.model = extrusion(path=[front, back], shape=[WALL_SHAPE, ARCH_SHAPE, *BOOK_SHELVES_SHAPES], color=vector(0.33, 0.2, 0.2))
+
+		if n == 0:
+			self.shelves = [[BookModel(BOOKS_PER_SHELF * ((DIVISIONS * m) + i) + j, norm) for j in range(BOOKS_PER_SHELF)] for i in range(DIVISIONS)]
+			l_to_r = -1 * cross(norm, self.model.up).norm()
+
+			for i in range(DIVISIONS):
+				shelf_y = DY * 3/8 + PADDING + i * (DY + MARGIN)
+
+				for j, book in enumerate(self.shelves[i]):
+					book.model.pos = self.model.pos
+					book.model.pos.y = shelf_y
+					book.model.pos += l_to_r * (HRULES[0][0] + book.model.width/2 + j * book.model.width)
+
+					if j >= BOOKS_PER_SHELF / 2: book.model.pos += l_to_r * (2 * HRULES[1][0])
+
+					book.update_pos()
 
 class WallModel:
 	level: LevelModel
@@ -87,9 +126,8 @@ class WallModel:
 	norm: vector
 	tan: vector
 	pos: vector
-	book_shelves: list[BookShelfModel]
+	book_shelf: BookShelf
 	wall: extrusion
-	shelves: extrusion
 
 	def __init__(self, level: LevelModel, n: int, m: int):
 		self.level = level
@@ -97,19 +135,19 @@ class WallModel:
 		self.norm = -norm(mid_points[m])
 		self.tan = vector(self.norm.z, 0, -self.norm.x)
 		self.points_to = ROOM_IDS[m + 1]
-		
+
 		from_point = origins[n] + mid_points[m] + vector(0, 1.5, 0)
 		wall_point = from_point + self.norm * 0.1
 		shelves_point = from_point + self.norm * SHELF_THICKNESS
 		self.wall = extrusion(path=[from_point, wall_point], shape=[WALL_SHAPE, ARCH_SHAPE], color=WALL_COLOR)
-		self.shelves = extrusion(path=[wall_point, shelves_point], shape=[WALL_SHAPE, ARCH_SHAPE, *BOOK_SHELVES_SHAPES], color=vector(0.33, 0.2, 0.2))
+		self.book_shelf = BookShelf(wall_point, shelves_point, self.norm, n, m)
 
 class CellModel:
 	walls: list[WallModel]
 	floor: extrusion
 	id: Pair[int]
 	pos: vector
-	
+
 	def __init__(self, level: LevelModel, n: int):
 		self.id = ROOM_IDS[n]
 		self.pos = origins[n]
@@ -118,11 +156,11 @@ class CellModel:
 
 class LevelModel:
 	model: compound
-	cells: list[CellModel] 
+	cells: list[CellModel]
 
 	def __init__(self):
 		self.cells = [CellModel(self, i) for i in range(7)]
-		self.model = compound(list(chain.from_iterable([cell.floor] + list(chain.from_iterable([wall.shelves, wall.wall] for wall in cell.walls)) for cell in self.cells)))
+		self.model = compound(list(chain.from_iterable([cell.floor] + list(chain.from_iterable([wall.book_shelf.model, wall.wall] for wall in cell.walls)) for cell in self.cells)))
 
 	def get_cell(self, id: Pair[int]):
 		try: return next(filter(lambda c: c.id == id, self.cells))

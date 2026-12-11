@@ -10,6 +10,7 @@ from vpython import (
 	vector,
 )
 
+from client.items import Compass
 from client.map import LevelModel
 from client.types import Pair
 
@@ -17,6 +18,7 @@ from client.types import Pair
 class PlayerModel:
 	owner: int = -1
 	tag: label
+	compass: Compass
 	body: compound
 	attachments: list[tuple[standardAttributes, vector, vector | None]]
 
@@ -25,8 +27,9 @@ class PlayerModel:
 		eye1 = sphere(pos=vector(0.25, 1.1, 0.1), color=color.black, radius=0.075)
 		eye2 = sphere(pos=vector(0.25, 1.1, -0.1), color=color.black, radius=0.075)
 		self.tag = label(text="JorgeLuisBorges")
+		self.compass = Compass()
 		self.body = compound([base, eye1, eye2], origin=vector(0, 0, 0))
-		self.attachments = [(self.tag, vector(0, 1.5, 0), None)]
+		self.attachments = [(self.tag, vector(0, 1.5, 0), None), (self.compass.base, vector(1,0,0), None)]
 		self.set_info(username, rgb)
 		self.set_pos(level, room, x, z, yaw)
 
@@ -41,6 +44,7 @@ class PlayerModel:
 		for attachment, pos, rot in self.attachments:
 			if attachment is self.tag: attachment.pos = self.body.pos + pos
 			else:
+				print("working on attachment", attachment.pos, attachment.axis, self.body.pos)
 				attachment.pos = self.body.compound_to_world(pos)
 				if rot is not None: attachment.axis = rot.rotate(angle=yaw, axis=vector(0, 1, 0))
 
@@ -75,7 +79,7 @@ class Player:
 		self.model = model
 		self.set_info(username, r, g, b)
 		self.set_pos(level, r1, r2, x, z, yaw)
-	
+
 	def set_pos(self, level: LevelModel, r1: int, r2: int, x: float, z: float, yaw: float):
 		self.room = Pair(r1, r2)
 		self.pos = Pair(x, z)
@@ -84,7 +88,7 @@ class Player:
 
 	def update_model(self, level: LevelModel):
 		self.model.set_pos(level, self.room, self.pos.a, self.pos.b, self.rot)
-	
+
 	def set_info(self, username: str, r: float, g: float, b: float):
 		self.username = username
 		self.color = vector(r, g, b)
@@ -109,4 +113,3 @@ class Room:
 	def remove_player(self, pid: int):
 		self.players[pid].model.free()
 		self.players.pop(pid)
-		

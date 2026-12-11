@@ -29,6 +29,14 @@ scene.autoscale = False
 scene.camera.pos = state.cam_pos
 scene.camera.axis = state.cam_rot
 
+def on_click(event):
+	target = scene.mouse.pick
+
+	if target is not None and getattr(target, "id", False):
+		target.visible = False
+
+scene.bind("click", on_click)
+
 object = sphere(pos=vector(0, 1, 5), color = color.red, radius = 1)
 
 def game():

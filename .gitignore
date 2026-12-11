@@ -59,3 +59,8 @@ db.sqlite3
 .idea/
 .DS_Store
 Thumbs.db
+
+# UV files
+.python-version
+pyproject.toml
+uv.lock
