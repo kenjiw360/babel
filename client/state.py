@@ -10,12 +10,14 @@ class State:
 	relative_pos: Pair[float]
 	rot: Pair[float]
 	book: Book
+	empty_locations: list[tuple[int,int,int]]
 
 	def __init__(self):
 		self.room_id = Pair(0, 0)
 		self.relative_pos = Pair(0, 0)
 		self.rot = Pair(0, 0)
 		self.book = Book()
+		self.empty_locations = []
 
 	def set_id(self, id: int):
 		self.id = id

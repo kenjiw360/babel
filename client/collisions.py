@@ -19,6 +19,7 @@ def collisions():
 				for cell in wall.level.cells: cell.id += wall.points_to
 				for player in room.players.values(): player.update_model(level)
 				state.move(wall.pos * -2)
+				level.update_books(state.empty_locations)
 				if client.ui.ui: client.ui.ui.set_room(state.room_id)
 
 def decrease(x, y):

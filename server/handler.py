@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import itertools
 import socketserver
 import struct
 from collections.abc import Callable
@@ -11,7 +12,6 @@ from vpython import pi
 from protocol import HEADER_FORMAT, HEADER_SIZE
 from protocol.client import ClientEvents
 from protocol.server import ServerEvents, server_event_headers
-from server.library import Library
 from server.server import Server
 
 
@@ -20,14 +20,16 @@ class Handler(socketserver.BaseRequestHandler):
 	username: str
 	color: tuple[float, float, float] = (0.0, 0.0, 1.0)
 	pos: tuple[int, int, float, float, float] = (0, 0, 0.0, 0.0, 0.5 * pi)
+	inventory: bool = False
 
 	def setup(self):
 		self.id = self.game_server.register_client(self)
 		self.username = f"Client {self.id}"
 		print(f"Client {self.id} connected from {self.client_address}")
 		with self.game_server.clients_lock:
-			self.send(ServerEvents.ROOM_INFO, (self.id, *chain.from_iterable((client.id, *client.pos, client.username.encode("ASCII"), *client.color) for client in self.game_server.client_list)))
-		self.broadcast(ServerEvents.PLAYER_JOIN, (self.id, *self.pos, self.username.encode("ASCII"), *self.color))
+			self.send(ServerEvents.ROOM_INFO, (self.id, *chain.from_iterable((client.id, *client.pos, client.username.encode("ASCII"), *client.color, client.inventory) for client in self.game_server.client_list)))
+		self.broadcast(ServerEvents.PLAYER_JOIN, (self.id, *self.pos, self.username.encode("ASCII"), *self.color, self.inventory))
+		self.broadcast(ServerEvents.EMPTY_LOCATIONS_UPDATED, (0,) + tuple(itertools.chain.from_iterable(self.game_server.library.empty_locations)))
 
 
 	def finish(self):
@@ -38,7 +40,7 @@ class Handler(socketserver.BaseRequestHandler):
 	def handle(self):
 		while True:
 			try: event, data = self.recv()
-			except Exception: break
+			except BaseException: break
 			self.event_handlers[event](*data)
 
 	@property
@@ -46,7 +48,8 @@ class Handler(socketserver.BaseRequestHandler):
 		return {
 			ClientEvents.INFO: self.handle_info,
 			ClientEvents.POSITION: self.handle_position,
-			ClientEvents.GET_BOOK: self.handle_get_book
+			ClientEvents.GET_BOOK: self.handle_get_book,
+			ClientEvents.PUT_BOOK: self.handle_put_book
 		}
 
 	def handle_info(self, username: bytes, r: float, g: float, b: float):
@@ -60,8 +63,17 @@ class Handler(socketserver.BaseRequestHandler):
 		self.broadcast(ServerEvents.PLAYER_POSITION, (self.id, r1, r2, x, z, yaw))
 
 	def handle_get_book(self: Handler, x: int, y: int, z: int):
-		content = self.game_server.library.get_book((x, y, z)).encode("utf-8")
-		self.send(ServerEvents.BOOK_CONTENT, (x, y, z, content))
+		self.inventory = True
+		content = self.game_server.library.get_book((x, y, z))
+		self.send(ServerEvents.BOOK_CONTENT, (*content[0], content[1].encode()))
+		self.broadcast(ServerEvents.EMPTY_LOCATIONS_UPDATED, (0,) + tuple(itertools.chain.from_iterable(self.game_server.library.empty_locations)))
+		self.broadcast(ServerEvents.PLAYER_INVENTORY, (self.id, self.inventory))
+
+	def handle_put_book(self: Handler, id_x, id_y, id_z, location_x, location_y, location_z, has_book):
+		self.inventory = has_book
+		self.game_server.library.put_book((id_x, id_y, id_z), (location_x, location_y, location_z))
+		self.broadcast(ServerEvents.EMPTY_LOCATIONS_UPDATED, (0,) + tuple(itertools.chain.from_iterable(self.game_server.library.empty_locations)))
+		self.broadcast(ServerEvents.PLAYER_INVENTORY, (self.id, self.inventory))
 
 	def recv(self):
 		raw_header = self.recv_size(HEADER_SIZE)

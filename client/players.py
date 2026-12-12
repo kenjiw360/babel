@@ -127,12 +127,14 @@ class Room:
 		self.players = {}
 		self.models = []
 
-	def add_player(self, level: LevelModel, pid: int, username: str, r: float, g: float, b: float, r1: int, r2: int, x: float, z: float, yaw: float):
+	def add_player(self, level: LevelModel, pid: int, username: str, r: float, g: float, b: float, r1: int, r2: int, x: float, z: float, yaw: float, has_book: bool = False):
 		try: model = next(filter(lambda m: m.available(), models))
 		except BaseException:
 			model = PlayerModel(level, username, vector(r, g, b), Pair(r1, r2), x, z, yaw)
 			self.models.append(model)
 		model.set_owner(pid)
+		model.attachments[1][0].visible = has_book
+
 		self.players[pid] = Player(level, model, pid, username, r, g, b, r1, r2, x, z, yaw)
 
 	def remove_player(self, pid: int):

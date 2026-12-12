@@ -1,12 +1,10 @@
 from vpython import (
-	color,
 	cross,
 	keysdown,
 	norm,
 	pi,
 	rate,
 	scene,
-	sphere,
 	vector,
 )
 
@@ -48,32 +46,36 @@ def on_click(event):
 	if getattr(target, "id", None) is None: return
 
 	if state.book.id[2] != -1:
+
 		with room_lock:
+			has_book = False
 			player = room.players[state.id]
 
+			id_id = state.book.id
+			location_id = (*state.room_id.tuple, target.id)
+
 			temp_color = vector(target.color)
-			temp_id = (*state.room_id.tuple, target.id)
-			temp_opacity = target.opacity
 
 			target.color = state.book.color
-			target.opacity = 1
 
-			if temp_opacity == 1:
-				state.book.id = temp_id
+			if target.opacity == 1:
+				state.book.id = location_id
 				state.book.color = temp_color
 
 				player.model.attachments[1][0].color = state.book.color
 				player.model.attachments[1][0].visible = True
 
-				send(ClientEvents.GET_BOOK, temp_id)
+				send(ClientEvents.GET_BOOK, location_id)
+				has_book = True
 			else:
 				state.book.id = (-1, -1, -1)
 				player.model.attachments[1][0].visible = False
 
+			send(ClientEvents.PUT_BOOK, (*id_id, *location_id, has_book))
+
 		return
 
 	if target.opacity == 0: return
-	target.opacity = 0
 
 	book_id = (*state.room_id.tuple, target.id)
 	with room_lock:
@@ -88,8 +90,6 @@ def on_click(event):
 	send(ClientEvents.GET_BOOK, book_id)
 
 scene.bind("click", on_click)
-
-object = sphere(pos=vector(0, 1, 5), color = color.red, radius = 1)
 
 def game():
 	last_update = 0

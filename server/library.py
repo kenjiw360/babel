@@ -13,9 +13,13 @@ class Library:
 	m: int = 0
 	n: int = 0
 
+	swaps: dict[tuple[int, int, int], tuple[int,int,int]]
+
+	empty_locations: list[tuple[int, int, int]]
+
 	rounds: int = 8
 
-	def __init__(self: Library, char_set: str, book_len: int, room_num_books: int, key: str = "library of babel"):
+	def __init__(self: Library, char_set: str, book_len: int, room_num_books: int, key: str):
 		self.char_set = char_set
 		self.book_len = book_len
 
@@ -24,6 +28,9 @@ class Library:
 
 		self.height = room_num_books
 		self.width = isqrt(self.n // self.height)
+
+		self.swaps = {}
+		self.empty_locations = []
 
 		if key: self.key = key.encode()
 
@@ -64,8 +71,11 @@ class Library:
 
 		return L * self.m + R
 
-	def get_book(self: Library, id: tuple[int, int, int]) -> str:
+	def get_book(self: Library, location: tuple[int, int, int]):
 		chars = []
+
+		id = self.swaps.get(location, location)
+		self.empty_locations.append(location)
 
 		index = self.permute(self.vector_to_index(id))
 
@@ -73,11 +83,20 @@ class Library:
 			index, digit = divmod(index, len(self.char_set))
 			chars.append(self.char_set[digit])
 
-		return "".join(reversed(chars))
+		return [id, "".join(reversed(chars))]
+
+	def put_book(self: Library, id: tuple[int, int, int], location: tuple[int, int, int]):
+		self.empty_locations.remove(location)
+
+		self.swaps[location] = id
 
 	def locate(self: Library, book_content: str) -> tuple[int, int, int]:
 		n = 0
 
 		for char in book_content: n = n * len(self.char_set) + self.char_set.index(char)
 
-		return self.index_to_vector(self.unpermute(n))
+		book = self.index_to_vector(self.unpermute(n))
+		try:
+			return next(filter(lambda v: v[1] == book, self.swaps.items()))[0]
+		except BaseException:
+			return book

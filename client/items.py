@@ -13,6 +13,7 @@ from vpython import (
 
 from client.map import BOOKS_PER_SHELF, DY, HRULES
 
+
 class Compass:
 	base: compound
 	needle: arrow
@@ -20,6 +21,7 @@ class Compass:
 
 	def __init__(self):
 		dial = cylinder(axis=self._face_offset, radius=0.15, color=color.blue)
+		knob = cylinder(axis=self._face_offset + vector(0,0.03,0), radius=0.015, color=color.yellow)
 		forward = vector(1, 0, 0)
 		right = vector(0, 0, 1)
 		letter_height = 0.03
@@ -36,7 +38,7 @@ class Compass:
 			)
 			for letter, direction in (("N", forward), ("E", right), ("S", -forward), ("W", -right))
 		]
-		self.base = compound([dial, *letters], origin=vector(0, 0, 0), pickable=False)
+		self.base = compound([dial, knob, *letters], origin=vector(0, 0, 0), pickable=False)
 		self.needle = arrow(
 			axis=0.24 * vector(1, 0, 0),
 			color=color.red,
@@ -49,11 +51,11 @@ class Compass:
 
 	def update_needle(self):
 		face_center = self.base.pos + self._face_offset
-		self.needle.pos = face_center + vector(0, 0.04, 0) - self.needle.axis / 2
+		self.needle.pos = face_center + vector(0, 0.02, 0) - self.needle.axis / 2
 
 class BookItem:
 	model: standardAttributes
 
 	def __init__(self: BookItem):
-		self.model = box(width=2 * abs(HRULES[0][0] - HRULES[0][1]) / BOOKS_PER_SHELF, height=DY * 3/4, length = 0.3, book_attachment = True)
+		self.model = box(width=2 * abs(HRULES[0][0] - HRULES[0][1]) / BOOKS_PER_SHELF, height=DY * 3/4, length = 0.3, book_attachment = True, color=color.red)
 		self.model.visible = False

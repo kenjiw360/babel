@@ -2,7 +2,8 @@
 server:
   host: 0.0.0.0
   port: 8080
-  book_len: 5
+  book_len: 40
+  book_seed: library of babel
 
 # Client settings
 client:

@@ -10,7 +10,6 @@ from vpython import (
 	compound,
 	cross,
 	extrusion,
-	label,
 	norm,
 	paths,
 	pi,
@@ -79,14 +78,12 @@ origins = [vector(0, 0, 0)] + [vector(p.x * 2, 0, p.z * 2) for p in mid_points]
 
 class BookModel:
 	model: standardAttributes
-	# tag: label
 	id: int
 
 	def __init__(self: BookModel, id: int, norm: vector):
 		self.model = box(color=choice(colors), width=2 * abs(HRULES[0][0] - HRULES[0][1]) / BOOKS_PER_SHELF, height=DY * 3/4, id = id, is_box = True)
 		self.model.axis = norm.norm() * SHELF_THICKNESS * 0.6
 		self.id = id
-		# self.tag = label(text=self.id)
 
 	def set_pos(self: BookModel, pos: vector):
 		self.model.pos = pos
@@ -94,7 +91,6 @@ class BookModel:
 
 	def update_pos(self: BookModel):
 		pass
-		# self.tag.pos = self.model.pos
 
 
 class BookShelf:
@@ -165,3 +161,12 @@ class LevelModel:
 	def get_cell(self, id: Pair[int]):
 		try: return next(filter(lambda c: c.id == id, self.cells))
 		except BaseException: return None
+
+	def update_books(self: LevelModel, empty_locations: list[tuple[int, int, int]]):
+		print("should've updated books", empty_locations)
+		empty_center_slots = [i for r1, r2, i in empty_locations if Pair(r1, r2) == self.cells[0].id]
+
+		for wall in self.cells[0].walls:
+			for shelf in wall.book_shelf.shelves:
+				for book in shelf:
+					book.model.opacity = 1 if book.id not in empty_center_slots else 0
