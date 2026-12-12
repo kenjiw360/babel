@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from protocol import HEADER_FORMAT
 from protocol.server import ServerEvents, server_event_headers
+from server.library import Library
 
 if TYPE_CHECKING:
 	from server.handler import Handler
@@ -18,6 +19,7 @@ class Server(socketserver.ThreadingTCPServer):
 		super().__init__(*args, **kwargs)
 		self.clients: dict[int, Handler] = {}
 		self.clients_lock = threading.Lock()
+		self.library = Library("abdefghiklmnopqrstvxyz ,.", 40, 480)
 
 	def register_client(self, client):
 		with self.clients_lock:

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import socketserver
 import struct
 from collections.abc import Callable
@@ -9,6 +11,7 @@ from vpython import pi
 from protocol import HEADER_FORMAT, HEADER_SIZE
 from protocol.client import ClientEvents
 from protocol.server import ServerEvents, server_event_headers
+from server.library import Library
 from server.server import Server
 
 
@@ -25,13 +28,13 @@ class Handler(socketserver.BaseRequestHandler):
 		with self.game_server.clients_lock:
 			self.send(ServerEvents.ROOM_INFO, (self.id, *chain.from_iterable((client.id, *client.pos, client.username.encode("ASCII"), *client.color) for client in self.game_server.client_list)))
 		self.broadcast(ServerEvents.PLAYER_JOIN, (self.id, *self.pos, self.username.encode("ASCII"), *self.color))
-				
+
 
 	def finish(self):
 		print(f"Client {self.id} ({self.username}): disconnected")
 		self.game_server.unregister_client(self.id)
 		self.broadcast(ServerEvents.PLAYER_LEAVE, (self.id,))
-	
+
 	def handle(self):
 		while True:
 			try: event, data = self.recv()
@@ -42,7 +45,8 @@ class Handler(socketserver.BaseRequestHandler):
 	def event_handlers(self) -> dict[ClientEvents, Callable[..., Any]]:
 		return {
 			ClientEvents.INFO: self.handle_info,
-			ClientEvents.POSITION: self.handle_position
+			ClientEvents.POSITION: self.handle_position,
+			ClientEvents.GET_BOOK: self.handle_get_book
 		}
 
 	def handle_info(self, username: bytes, r: float, g: float, b: float):
@@ -54,24 +58,28 @@ class Handler(socketserver.BaseRequestHandler):
 	def handle_position(self, r1: int, r2: int, x: float, z: float, yaw: float):
 		self.pos = (r1, r2, x, z, yaw)
 		self.broadcast(ServerEvents.PLAYER_POSITION, (self.id, r1, r2, x, z, yaw))
-		
+
+	def handle_get_book(self: Handler, x: int, y: int, z: int):
+		content = self.game_server.library.get_book((x, y, z)).encode("utf-8")
+		self.send(ServerEvents.BOOK_CONTENT, (x, y, z, content))
+
 	def recv(self):
 		raw_header = self.recv_size(HEADER_SIZE)
 		if not raw_header: raise ValueError
 		event, format_length = struct.unpack(HEADER_FORMAT, raw_header)
 		try: event = ClientEvents(event)
 		except ValueError: raise ValueError
-		
+
 		raw_format = self.recv_size(format_length)
 		if not raw_format: raise ValueError
 		format: str = struct.unpack(f"{format_length}s", raw_format)[0].decode("ASCII")
-		
+
 		raw_data = self.recv_size(struct.calcsize(format))
 		if not raw_data: raise ValueError
 		data = struct.unpack(format, raw_data)
-		
+
 		return (event, data)
-	
+
 	def recv_size(self, size: int):
 		buf = bytearray()
 		while len(buf) < size:
